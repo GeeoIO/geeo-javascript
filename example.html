@@ -62,7 +62,7 @@ function initMap() {
 		// POI out of view
 		geeoWS.view.on("poiLeft", function(poi) {
 			markers[poi.id].setMap(null)
-			delete(markers, poi.id)
+			delete markers[poi.id]
 		})
 
 		// Agent enters the view
@@ -78,7 +78,7 @@ function initMap() {
 		// Agent leaves the view
 		geeoWS.view.on("agentLeft", function(agent) {
 			markers[agent.id].setMap(null) // remove
-			delete(markers, agent.id)
+			delete markers[agent.id]
 		})
 
 		// Agent moves inside view

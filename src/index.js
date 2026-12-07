@@ -100,35 +100,57 @@ export class GeeoWS extends EventEmitter {
 	}
 
 	/**
+	 * Update the agent's public data
+	 * @param {Object} publicData - the public data object
+	 */
+	setPublicData(publicData) {
+		this.ws.send(JSON.stringify({ publicData }))
+	}
+
+	/**
 	 * Add a point of interest
-	 * @param {POI} poi - the point of interest to add
+	 * @param {POI|Object} poi - the point of interest to add
 	 */
 	addPOI(poi) {
-		this.ws.send(JSON.stringify({ createPOI: poi }))
+		const payload = {
+			poi_id: poi.poi_id || poi.id,
+			pos: poi.pos,
+			publicData: poi.publicData,
+			creator: poi.creator
+		}
+		this.ws.send(JSON.stringify({ createPOI: payload }))
 	}
 
 	/**
 	 * Remove a point of interest
-	 * @param {POI} poi - the point of interest to remove
+	 * @param {POI|Object|string} poi - the point of interest (or its ID) to remove
 	 */
 	removePOI(poi) {
-		this.ws.send(JSON.stringify({ removePOI: poi }))
+		const poi_id = typeof poi === 'string' ? poi : (poi.poi_id || poi.id)
+		this.ws.send(JSON.stringify({ removePOI: { poi_id } }))
 	}
 
 	/**
 	 * Add an Air Beacon
-	 * @param {AirBeacon} ab - the air beacon to add
+	 * @param {AirBeacon|Object} ab - the air beacon to add
 	 */
 	addAirBeacon(ab) {
-		this.ws.send(JSON.stringify({ createAirBeacon: ab }))
+		const payload = {
+			ab_id: ab.ab_id || ab.id,
+			pos: ab.pos,
+			publicData: ab.publicData,
+			creator: ab.creator
+		}
+		this.ws.send(JSON.stringify({ createAirBeacon: payload }))
 	}
 
 	/**
 	 * Remove an Air Beacon
-	 * @param {AirBeacon} ab - the air beacon to remove
+	 * @param {AirBeacon|Object|string} ab - the air beacon (or its ID) to remove
 	 */
 	removeAirBeacon(ab) {
-		this.ws.send(JSON.stringify({ removeAirBeacon: ab }))
+		const ab_id = typeof ab === 'string' ? ab : (ab.ab_id || ab.id)
+		this.ws.send(JSON.stringify({ removeAirBeacon: { ab_id } }))
 	}
 
 	/**
@@ -182,11 +204,7 @@ export class View extends EventEmitter {
 	 * @returns {Array.POI} the array of pois
 	 */
 	getPois() {
-		let result = []
-		for (let [k, v] of this.pois) {
-			result.push(v)
-		}
-		return result
+		return Object.keys(this.pois).map((k) => this.pois[k])
 	}
 
 	/**
@@ -194,11 +212,7 @@ export class View extends EventEmitter {
 	 * @returns {Array.Agent} the array of agents
 	 */
 	getAgents() {
-		let result = []
-		for (let [k, v] of this.agents) {
-			result.push(v)
-		}
-		return result
+		return Object.keys(this.agents).map((k) => this.agents[k])
 	}
 
 	/** 
@@ -227,6 +241,10 @@ export class View extends EventEmitter {
 					this.emit("agentEntered", agent)
 				} else if (update.left) {
 					const agent = this.agents[update.agent_id]
+					if (!agent) {
+						return
+					}
+					delete this.agents[update.agent_id]
 					/**
 					 * Event sent when an agent becomes invisible in the view
 					 * @event View#agentLeft
@@ -236,14 +254,18 @@ export class View extends EventEmitter {
  					 * @property {Object} publicData - the public data of the agent 
 					 */
 					this.emit("agentLeft", agent)
-					delete (this.agents, agent.id)
 				} else {
 					const agent = this.agents[update.agent_id]
 					if (!agent) {
 						console.log(update)
 						return
 					}
-					agent.pos = update.pos
+					if (update.pos !== undefined) {
+						agent.pos = update.pos
+					}
+					if (update.publicData !== undefined) {
+						agent.publicData = update.publicData
+					}
 					/**
 					 * Event sent when an agent moves
 					 * @event View#agentMoved
@@ -271,6 +293,10 @@ export class View extends EventEmitter {
 				}
 				if (update.left) {
 					const poi = this.pois[update.poi_id]
+					if (!poi) {
+						return
+					}
+					delete this.pois[update.poi_id]
 					/**
 					 * Event sent when a POI becomes invisible for the view
 					 * @event View#poiLeft
@@ -281,7 +307,6 @@ export class View extends EventEmitter {
 					 * @property {string} creator - the ID of the creator of the POI
 					 */
 					this.emit("poiLeft", poi)
-					delete (this.pois, poi.id)
 				}
 			}
 		})
